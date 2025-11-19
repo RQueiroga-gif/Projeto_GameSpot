@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa Esportes Foz 2025</title>
+    
+    <!-- Dependência do Mapa (Leaflet) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        /* CSS Integrado para simplificar o projeto */
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0; 
+            padding: 0; 
+            display: flex; 
+            flex-direction: column;
+            height: 100vh; 
+            overflow: hidden;
+        }
+        
+        main#content {
+            flex-grow: 1; /* Ocupa todo o espaço disponível */
+            position: relative;
+        }
+
+        /* --- Estilos da View de Locais --- */
+        #sidebar {
+            width: 300px;
+            background: #f4f4f4;
+            padding: 10px;
+            overflow-y: auto;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.1);
+            border-right: 1px solid #ddd;
+        }
+
+        #search-input {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        
+        #map {
+            flex-grow: 1;
+            height: 100%;
+        }
+
+        .card {
+            background: white;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            border-left: 4px solid #2ecc71;
+            transition: background-color 0.2s ease;
+            cursor: pointer;
+        }
+        .card:hover { background-color: #e8f8f5; }
+        h3 { margin: 0 0 5px 0; font-size: 16px; color: #2c3e50; }
+        p { margin: 0; font-size: 12px; color: #666; }
+
+        /* --- Lógica de Views (Abas) --- */
+        .view {
+            display: none; /* Esconde as views por padrão */
+            width: 100%;
+            height: 100%;
+            position: absolute;
+        }
+
+        .view.active {
+            display: flex;
+        }
+
+        /* --- Estilos da View de Chat --- */
+        #chatView {
+            flex-direction: column;
+            padding: 20px;
+            box-sizing: border-box;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: #555;
+            background-color: #f9f9f9;
+        }
+
+        #chat-window {
+            width: 100%;
+            max-width: 800px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background: white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.05);
+            border-radius: 8px;
+        }
+
+        #chat-messages {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message { padding: 10px 15px; border-radius: 18px; max-width: 70%; }
+        .user-message { background: #2ecc71; color: white; align-self: flex-end; }
+        .bot-message { background: #ecf0f1; color: #2c3e50; align-self: flex-start; }
+
+        #chat-input-area {
+            display: flex;
+            padding: 10px;
+            border-top: 1px solid #eee;
+        }
+        #chat-input { flex-grow: 1; border: 1px solid #ccc; border-radius: 20px; padding: 10px 15px; font-size: 16px; }
+        #chat-input:disabled { background-color: #f5f5f5; }
+
+        #send-button {
+            background: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            margin-left: 10px;
+            cursor: pointer;
+            font-size: 20px;
+            transition: background-color 0.2s;
+        }
+        #send-button:disabled { background-color: #95a5a6; cursor: not-allowed; }
+
+        /* Barra de Navegação Inferior */
+        #bottom-nav {
+            display: flex;
+            width: 100%;
+            height: 60px;
+            background: #ffffff;
+            box-shadow: 0 -2px 5px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        #bottom-nav button {
+            flex-grow: 1;
+            background: none;
+            border: none;
+            font-size: 16px;
+            color: #888;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        #bottom-nav button:hover {
+            background-color: #f0f0f0;
+        }
+
+        #bottom-nav button.active {
+            color: #2ecc71;
+            border-top: 3px solid #2ecc71;
+        }
+
+    </style>
+</head>
+<body>
+
+    <main id="content">
+        <!-- Visualização de Locais (Mapa e Lista) -->
+        <div id="locaisView" class="view active">
+            <div id="sidebar">
+                <h2>Locais</h2>
+                <input type="text" id="search-input" placeholder="Pesquisar por local ou bairro...">
+                <div id="lista">Carregando...</div>
+            </div>
+            <div id="map"></div>
+        </div>
+
+        <!-- Visualização de Chat -->
+        <div id="chatView" class="view">
+            <div id="chat-window">
+                <div id="chat-messages">
+                    <div class="bot-message">Olá! Sou o assistente de esportes de Foz. Como posso ajudar?</div>
+                </div>
+                <div id="chat-input-area">
+                    <input type="text" id="chat-input" placeholder="Digite sua mensagem...">
+                    <button id="send-button">→</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Barra de Navegação Inferior -->
+    <nav id="bottom-nav">
+        <button id="nav-locais" class="active">Locais</button>
+        <button id="nav-chat">Chat</button>
+    </nav>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        let map; // Variável do mapa agora é global
+        let mapInitialized = false; // Flag para controlar a inicialização
+        let locaisData = []; // Armazena os dados dos locais globalmente
+
+        // --- PASSO 1: INICIAR O MAPA ---
+        function initMap() {
+            if (mapInitialized) return; // Só inicializa uma vez
+            mapInitialized = true;
+
+            // Coordenadas de Foz do Iguaçu: -25.516, -54.585
+            map = L.map('map').setView([-25.516, -54.585], 13);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+        }
+
+        // --- PASSO 2: BUSCAR DADOS DO SEU SERVIDOR ---
+        async function carregarLocais() {
+            try {
+                // Chama o seu servidor na porta 3001
+                const response = await fetch('/api/locais');
+                if (!response.ok) {
+                    // Se a resposta não for bem-sucedida (ex: 404, 500), lança um erro
+                    throw new Error(`Erro na API: ${response.status} ${response.statusText}`);
+                }
+                const json = await response.json();
+
+                // Garante que locaisData seja sempre um array, mesmo que a API falhe ou retorne algo inesperado.
+                locaisData = Array.isArray(json?.data) ? json.data : [];
+                
+                const listaDiv = document.getElementById('lista');
+                listaDiv.innerHTML = '';
+
+                // Array para guardar os marcadores e poder encontrá-los depois
+                const markers = {};
+                window.markers = markers; // Torna os marcadores acessíveis globalmente
+
+                locaisData.forEach((local, index) => {
+                    const localId = `local-${index}`; // Cria um ID único para cada local
+
+                    // Cria o item na barra lateral
+                    const item = document.createElement('div');
+                    item.className = 'card';
+                    item.dataset.localDbId = local.id; // Associa o card ao ID do banco de dados
+                    item.innerHTML = `
+                        <h3>${local.local || 'Local sem nome'}</h3>
+                        <p>${local.bairro}</p>
+                    `;
+                    listaDiv.appendChild(item);
+
+                    // --- PASSO 3: ADICIONAR MARCADORES USANDO AS COORDENADAS ---
+                    // Verifica se o local tem latitude e longitude válidas
+                    if (local.lat && local.lng) {
+                        const marker = L.marker([local.lat, local.lng])
+                            .addTo(map)
+                            .bindPopup(`<b>${local.local}</b><br>${local.bairro}`);
+
+                        // Guarda o marcador no nosso objeto de marcadores
+                        markers[local.id] = marker; // Usa o ID do banco como chave
+
+                        // Ao clicar no card, centraliza o mapa no marcador
+                        item.onclick = () => {
+                            map.setView([local.lat, local.lng], 17); // Zoom 17
+                            marker.openPopup();
+                        };
+                    }
+                });
+
+            } catch (error) {
+                console.error("Erro ao carregar locais:", error);
+                document.getElementById('lista').innerHTML = "<b>Erro ao carregar API.</b><br>Verifique se o servidor backend está rodando. Tente executar <code>npm start</code> na pasta 'meu-backend'.";
+            }
+        }
+
+        // --- LÓGICA DA BARRA DE PESQUISA ---
+        function filtrarLocais() {
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+
+            // Itera sobre os dados dos locais para decidir quem mostrar/esconder
+            locaisData.forEach(local => {
+                const localId = local.id;
+                // Encontra o card e o marcador correspondentes
+                const card = document.querySelector(`.card[data-local-db-id='${localId}']`);
+                const marker = window.markers[localId];
+
+                const nomeLocal = local.local ? local.local.toLowerCase() : '';
+                const bairroLocal = local.bairro ? local.bairro.toLowerCase() : '';
+
+                // Verifica se o termo de busca corresponde ao nome ou ao bairro
+                const isMatch = nomeLocal.includes(searchTerm) || bairroLocal.includes(searchTerm);
+
+                // Mostra ou esconde o card na lista
+                if (card) {
+                    card.style.display = isMatch ? 'block' : 'none';
+                }
+
+                // Adiciona ou remove o marcador do mapa
+                if (marker) {
+                    if (isMatch && !map.hasLayer(marker)) {
+                        marker.addTo(map);
+                    } else if (!isMatch && map.hasLayer(marker)) {
+                        map.removeLayer(marker);
+                    }
+                }
+            });
+        }
+
+        // --- LÓGICA DO CHATBOT ---
+        async function getBotResponse(userInput) {
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: userInput })
+                });
+
+                if (!response.ok) {
+                    // Tenta ler a mensagem de erro específica do backend.
+                    try {
+                        const errorData = await response.json();
+                        const errorMessage = errorData.error || `${response.status} ${response.statusText}`;
+                        return { replyText: `Erro no servidor: ${errorMessage}`, locationIds: [] };
+                    } catch (e) {
+                        // Se o corpo do erro não for JSON, usa o status text.
+                        return { replyText: `Erro no servidor: ${response.status} ${response.statusText}`, locationIds: [] };
+                    }
+                }
+
+                const data = await response.json(); // Agora esperamos { replyText: "...", locationIds: [...] }
+                return data;
+            } catch (error) {
+                // Em caso de falha de rede (backend offline), também retorna um objeto.
+                console.error("Erro de conexão com a API do chat:", error);
+                return { 
+                    replyText: "Não foi possível conectar ao assistente de IA. Verifique se o backend está rodando.",
+                    locationIds: []
+                };
+            }
+        }
+
+        function handleUserMessage() {
+            const chatInput = document.getElementById('chat-input');
+            const userMessage = chatInput.value.trim();
+
+            // Desabilita o input e o botão para evitar envios duplicados
+            const sendButton = document.getElementById('send-button');
+            chatInput.disabled = true;
+            sendButton.disabled = true;
+
+            if (userMessage === '') return;
+
+            const chatMessages = document.getElementById('chat-messages');
+
+            // 1. Adiciona a mensagem do usuário
+            const userDiv = document.createElement('div');
+            userDiv.className = 'message user-message';
+            userDiv.textContent = userMessage;
+            chatMessages.appendChild(userDiv);
+
+            // Adiciona a mensagem "Pensando..."
+            const thinkingDiv = document.createElement('div');
+            thinkingDiv.className = 'message bot-message';
+            thinkingDiv.id = 'thinking-indicator';
+            thinkingDiv.textContent = 'Pensando...';
+            chatMessages.appendChild(thinkingDiv);
+
+
+            // 2. Limpa o input e rola para a nova mensagem
+            chatInput.value = '';
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            // 3. Pega e adiciona a resposta do bot
+            setTimeout(async () => {
+                const botResponse = await getBotResponse(userMessage);
+
+                // Remove o "Pensando..."
+                const thinkingIndicator = document.getElementById('thinking-indicator');
+                if (thinkingIndicator) thinkingIndicator.remove();
+
+                const botDiv = document.createElement('div');
+                botDiv.className = 'message bot-message';
+                botDiv.textContent = botResponse.replyText;
+                // Se a resposta contiver HTML, use innerHTML para renderizá-lo. Cuidado com XSS.
+                // Como a IA é controlada, é um risco menor, mas em produção real, sanitizar seria ideal.
+                // botDiv.innerHTML = botResponse.replyText; 
+                chatMessages.appendChild(botDiv);
+
+                // --- NOVA LÓGICA DE INTERAÇÃO COM O MAPA ---
+                if (botResponse.locationIds && botResponse.locationIds.length > 0) {
+                    const firstLocationId = botResponse.locationIds[0];
+                    const marker = window.markers[firstLocationId];
+                    
+                    if (marker) {
+                        showView('locaisView'); // Muda para a aba de locais
+                        map.setView(marker.getLatLng(), 17); // Centraliza no marcador
+                        marker.openPopup(); // Abre o popup
+                    }
+                }
+
+                chatMessages.scrollTop = chatMessages.scrollHeight; // Rola para o final após a resposta
+                chatInput.focus(); // Mantém o foco no input
+
+                // Reabilita o input e o botão
+                chatInput.disabled = false;
+                sendButton.disabled = false;
+
+            }, 500); // Simula um pequeno delay na resposta
+        }
+
+        // --- LÓGICA DA NAVEGAÇÃO ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const navLocais = document.getElementById('nav-locais');
+            const navChat = document.getElementById('nav-chat');
+            const locaisView = document.getElementById('locaisView');
+            const chatView = document.getElementById('chatView');
+            const sendButton = document.getElementById('send-button');
+            const chatInput = document.getElementById('chat-input');
+            const searchInput = document.getElementById('search-input');
+
+            // Eventos do Chat
+            sendButton.addEventListener('click', handleUserMessage);
+            chatInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    handleUserMessage();
+                }
+            });
+
+            // Evento da Barra de Pesquisa
+            searchInput.addEventListener('input', filtrarLocais);
+
+            function showView(viewId) {
+                // Esconde todas as views
+                document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+                // Desativa todos os botões
+                document.querySelectorAll('#bottom-nav button').forEach(b => b.classList.remove('active'));
+
+                // Mostra a view e ativa o botão correspondente
+                document.getElementById(viewId).classList.add('active');
+                document.getElementById(`nav-${viewId.replace('View', '')}`).classList.add('active');
+
+                // Se a view de locais for ativada, inicializa o mapa
+                if (viewId === 'locaisView') {
+                    initMap();
+                    // Força o mapa a se redimensionar para o container visível
+                    setTimeout(() => map.invalidateSize(), 10); 
+                }
+            }
+
+            navLocais.addEventListener('click', () => showView('locaisView'));
+            navChat.addEventListener('click', () => showView('chatView'));
+
+            // Carrega os dados e inicializa a primeira view
+            showView('locaisView');
+            carregarLocais();
+        });
+    </script>
+</body>
+</html>
