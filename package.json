@@ -1,0 +1,22 @@
+{
+  "name": "mapa-esportes-foz-backend",
+  "version": "1.0.0",
+  "description": "Backend para o projeto de mapa de esportes de Foz do Iguaçu.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "db:setup": "node database_setup.js",
+    "setup": "npm install && npm run db:setup",
+    "dev": "npm run db:setup && node server.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "groq-sdk": "^0.36.0",
+    "sqlite3": "^5.1.7",
+    "xlsx": "^0.18.5"
+  }
+}
